@@ -1,3 +1,5 @@
+import base64
+import json
 import logging
 import os
 from pathlib import Path
@@ -26,6 +28,7 @@ def init_firebase() -> None:
     settings = get_settings()
     emulator = settings.firestore_emulator_host
     cred_path = settings.firebase_credentials_path
+    cred_json_b64 = settings.firebase_credentials_json
     project_id = settings.firebase_project_id or "defendra-local-dev"
 
     # Route traffic to emulator when configured, or ensure no stale env var
@@ -36,7 +39,22 @@ def init_firebase() -> None:
     else:
         os.environ.pop("FIRESTORE_EMULATOR_HOST", None)
 
-    if cred_path:
+    if cred_json_b64:
+        # Decode base64 JSON credentials stored in env var (no file path needed)
+        try:
+            cred_dict = json.loads(base64.b64decode(cred_json_b64).decode("utf-8"))
+        except Exception as exc:
+            raise ValueError(
+                "FIREBASE_CREDENTIALS_JSON is set but could not be decoded. "
+                "Ensure it is a valid base64-encoded service account JSON."
+            ) from exc
+        cred = credentials.Certificate(cred_dict)
+        try:
+            firebase_admin.initialize_app(cred, options={"projectId": project_id} if project_id else {})
+            logger.info("Firebase Admin initialized with inline credentials (project=%s)", project_id)
+        except ValueError:
+            logger.info("Firebase Admin already initialized")
+    elif cred_path:
         path = Path(cred_path).expanduser()
         # Resolve relative paths against the backend directory (where this file lives)
         if not path.is_absolute():

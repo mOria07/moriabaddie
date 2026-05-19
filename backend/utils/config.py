@@ -29,6 +29,10 @@ class Settings(BaseSettings):
         default="",
         description="Absolute path to the Firebase service account JSON key file.",
     )
+    firebase_credentials_json: str = Field(
+        default="",
+        description="Base64-encoded Firebase service account JSON (alternative to file path).",
+    )
     firestore_emulator_host: str = Field(
         default="",
         description='Local emulator, e.g. "127.0.0.1:8080". Sets FIRESTORE_EMULATOR_HOST for firebase-admin.',
